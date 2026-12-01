@@ -21,6 +21,7 @@ use App\Http\Controllers\PanelAuthController;
 use App\Http\Controllers\PanelCoinController;
 use App\Http\Controllers\PanelCompanyController;
 use App\Http\Controllers\PanelCouponController;
+use App\Http\Controllers\PanelStoreIntegrationController;
 use App\Http\Controllers\PanelItemController;
 use App\Http\Controllers\PanelItemMediaController;
 use App\Http\Controllers\PanelOverviewController;
@@ -68,6 +69,11 @@ Route::middleware(['auth:sanctum', 'role:company', 'throttle:api'])->prefix('pan
     Route::post('coupons/{panelCoupon}/codes', [PanelCouponController::class, 'addCodes']);
     Route::delete('coupons/{panelCoupon}/codes/{code}', [PanelCouponController::class, 'removeCode'])->whereNumber('code');
     Route::delete('coupons/{panelCoupon}', [PanelCouponController::class, 'destroy']);
+    Route::get('store-integration', [PanelStoreIntegrationController::class, 'show']);
+    Route::put('store-integration', [PanelStoreIntegrationController::class, 'update']);
+    Route::post('store-integration/key', [PanelStoreIntegrationController::class, 'regenerateKey']);
+    Route::post('store-integration/test', [PanelStoreIntegrationController::class, 'test'])->middleware('throttle:uploads');
+    Route::delete('store-integration', [PanelStoreIntegrationController::class, 'disconnect']);
 });
 
 Route::middleware(['auth:sanctum', 'role:master', 'throttle:api'])->prefix('panel/master')->group(function () {

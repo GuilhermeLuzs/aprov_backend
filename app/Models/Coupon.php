@@ -12,11 +12,19 @@ class Coupon extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['company_id', 'title', 'description', 'coin_cost', 'valid_until'];
+    public const SOURCE_CODES = 'codes';
+
+    public const SOURCE_STORE = 'store';
+
+    public const DISCOUNT_PERCENT = 'percent';
+
+    public const DISCOUNT_FIXED = 'fixed';
+
+    protected $fillable = ['company_id', 'source', 'title', 'description', 'discount_type', 'discount_value', 'coin_cost', 'valid_until'];
 
     protected function casts(): array
     {
-        return ['coin_cost' => 'integer', 'valid_until' => 'date'];
+        return ['coin_cost' => 'integer', 'valid_until' => 'date', 'discount_value' => 'decimal:2'];
     }
 
     public function company(): BelongsTo
@@ -29,10 +37,26 @@ class Coupon extends Model
         return $this->hasMany(CouponCode::class);
     }
 
+    public function redemptions(): HasMany
+    {
+        return $this->hasMany(CouponRedemption::class);
+    }
+
+    public function isFromStore(): bool
+    {
+        return $this->source === self::SOURCE_STORE;
+    }
+
     public function scopeAvailable(Builder $query): void
     {
         $query->whereDate('valid_until', '>=', now(config('aprov.panel_timezone'))->toDateString())
-            ->whereHas('codes', fn (Builder $codes) => $codes->whereNull('coupon_redemption_id'))
+            ->where(fn (Builder $source) => $source
+                ->where(fn (Builder $codes) => $codes
+                    ->where('source', self::SOURCE_CODES)
+                    ->whereHas('codes', fn (Builder $free) => $free->whereNull('coupon_redemption_id')))
+                ->orWhere(fn (Builder $store) => $store
+                    ->where('source', self::SOURCE_STORE)
+                    ->whereHas('company.coin', fn (Builder $coin) => $coin->storeReady())))
             ->whereHas('company', fn (Builder $company) => $company->active())
             ->whereHas('company.coin', fn (Builder $coin) => $coin->where('is_enabled', true));
     }

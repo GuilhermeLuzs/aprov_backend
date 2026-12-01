@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Coupon;
 use App\Models\CouponCode;
+use App\Models\CouponRedemption;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,29 +17,47 @@ class PanelCouponController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $coupons = $request->user()->company->coupons()->with('codes')->latest('id')->get();
+        $coupons = $request->user()->company->coupons()
+            ->with('codes')
+            ->withCount(['redemptions as delivered_count' => fn ($redemptions) => $redemptions->where('status', CouponRedemption::STATUS_DELIVERED)])
+            ->latest('id')
+            ->get();
 
         return $this->sendResponse($coupons->map(fn (Coupon $coupon) => $this->coupon($coupon))->values());
     }
 
     public function store(Request $request): JsonResponse
     {
+        $fromStore = $request->input('source') === Coupon::SOURCE_STORE;
         $data = $request->validate([
+            'source' => ['required', Rule::in([Coupon::SOURCE_CODES, Coupon::SOURCE_STORE])],
             'title' => ['required', 'string', 'max:60'],
             'description' => ['nullable', 'string', 'max:300'],
             'coinCost' => ['required', 'integer', 'min:1', 'max:1000000'],
             'validUntil' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
-            ...$this->codeRules(),
+            ...($fromStore ? $this->discountRules($request) : $this->codeRules()),
         ], $this->messages());
 
-        $coupon = DB::transaction(function () use ($request, $data) {
-            $coupon = $request->user()->company->coupons()->create([
+        $company = $request->user()->company;
+
+        if ($fromStore && ! $company->coin?->isStoreReady()) {
+            return $this->sendError('Conecte e teste sua loja virtual antes de criar cupons gerados por ela.', [], Status::HTTP_CONFLICT);
+        }
+
+        $coupon = DB::transaction(function () use ($company, $data, $fromStore) {
+            $coupon = $company->coupons()->create([
+                'source' => $data['source'],
                 'title' => $data['title'],
                 'description' => $data['description'] ?? null,
+                'discount_type' => $fromStore ? $data['discountType'] : null,
+                'discount_value' => $fromStore ? $data['discountValue'] : null,
                 'coin_cost' => $data['coinCost'],
                 'valid_until' => $data['validUntil'],
             ]);
-            $coupon->codes()->createMany(array_map(fn (string $code) => ['code' => $code], array_unique($data['codes'])));
+
+            if (! $fromStore) {
+                $coupon->codes()->createMany(array_map(fn (string $code) => ['code' => $code], array_unique($data['codes'])));
+            }
 
             return $coupon;
         });
@@ -48,6 +67,7 @@ class PanelCouponController extends Controller
 
     public function addCodes(Request $request, Coupon $panelCoupon): JsonResponse
     {
+        abort_if($panelCoupon->isFromStore(), Status::HTTP_CONFLICT, 'Este cupom é gerado pela sua loja e não usa lista de códigos.');
         $data = $request->validate($this->codeRules($panelCoupon), $this->messages());
         $panelCoupon->codes()->createMany(array_map(fn (string $code) => ['code' => $code], array_unique($data['codes'])));
 
@@ -80,9 +100,23 @@ class PanelCouponController extends Controller
         ];
     }
 
+    private function discountRules(Request $request): array
+    {
+        $max = $request->input('discountType') === Coupon::DISCOUNT_PERCENT ? 100 : 100000;
+
+        return [
+            'discountType' => ['required', Rule::in([Coupon::DISCOUNT_PERCENT, Coupon::DISCOUNT_FIXED])],
+            'discountValue' => ['required', 'numeric', 'min:0.01', 'max:'.$max, 'decimal:0,2'],
+        ];
+    }
+
     private function messages(): array
     {
         return [
+            'source.*' => 'Escolha de onde vêm os códigos do cupom.',
+            'discountType.*' => 'Escolha se o desconto é em porcentagem ou em reais.',
+            'discountValue.max' => 'O desconto em porcentagem vai até 100.',
+            'discountValue.*' => 'Informe o valor do desconto, maior que zero e com até 2 casas decimais.',
             'title.required' => 'Dê um título ao cupom.',
             'title.max' => 'Use até 60 caracteres.',
             'description.max' => 'Use até 300 caracteres.',
@@ -101,8 +135,12 @@ class PanelCouponController extends Controller
     {
         return [
             'id' => $coupon->id,
+            'source' => $coupon->source,
             'title' => $coupon->title,
             'description' => $coupon->description,
+            'discountType' => $coupon->discount_type,
+            'discountValue' => $coupon->discount_value === null ? null : (float) $coupon->discount_value,
+            'deliveredCount' => (int) ($coupon->delivered_count ?? 0),
             'coinCost' => $coupon->coin_cost,
             'validUntil' => $coupon->valid_until->toDateString(),
             'codes' => $coupon->codes->map(fn (CouponCode $code) => [
