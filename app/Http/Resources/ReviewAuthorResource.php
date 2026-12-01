@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Accessory;
 use App\Models\Customer;
 use App\Support\PublicFileUrl;
 use Illuminate\Http\Request;
@@ -17,6 +18,7 @@ class ReviewAuthorResource extends JsonResource
             'name' => $this->user?->name,
             'username' => $this->username,
             'avatarUrl' => PublicFileUrl::of($this->user?->avatar_path),
+            'frame' => Accessory::frameAsset($this->equipped_frame_id),
             'level' => (int) $this->level,
         ];
     }

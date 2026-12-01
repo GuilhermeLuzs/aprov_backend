@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\CollectionsVisibility;
 use App\Models\Customer;
 use App\Support\PublicFileUrl;
 use Illuminate\Http\Request;
@@ -26,6 +27,7 @@ class CustomerResource extends JsonResource
             'pointsBalance' => $this->points_balance,
             'xp' => $this->xp,
             'level' => $this->level,
+            'collectionsVisibility' => $this->collections_visibility?->value ?? CollectionsVisibility::Public->value,
             'createdAt' => $this->created_at->toIso8601String(),
         ];
     }

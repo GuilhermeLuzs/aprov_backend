@@ -11,12 +11,14 @@ class CustomerCoinBalance extends Model
         'customer_id',
         'company_id',
         'balance',
+        'debt',
     ];
 
     protected function casts(): array
     {
         return [
             'balance' => 'integer',
+            'debt' => 'integer',
         ];
     }
 

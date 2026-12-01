@@ -13,7 +13,7 @@ class WalletController extends Controller
     {
         $customer = $request->user()->customer;
 
-        $balances = $customer->coinBalances()->where('balance', '>', 0)->with('company.coin')->orderByDesc('balance')->get();
+        $balances = $customer->coinBalances()->where(fn ($query) => $query->where('balance', '>', 0)->orWhere('debt', '>', 0))->with('company.coin')->orderByDesc('balance')->get();
         $couponCounts = Coupon::query()
             ->available()
             ->whereIn('company_id', $balances->pluck('company_id'))
@@ -24,6 +24,7 @@ class WalletController extends Controller
 
         return $this->sendResponse([
             'aprovPoints' => $customer->points_balance,
+            'aprovPointsDebt' => (int) $customer->points_debt,
             'xp' => (int) $customer->xp,
             'level' => (int) $customer->level,
             'coins' => CoinBalanceResource::collection($balances),
