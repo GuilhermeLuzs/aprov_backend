@@ -10,6 +10,7 @@ use App\Models\Coupon;
 use App\Models\CouponCode;
 use App\Models\CouponRedemption;
 use App\Models\CustomerCoinBalance;
+use App\Services\StoreCouponDelivery;
 use App\Support\FullTextSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -26,6 +27,12 @@ class CouponController extends Controller
     private const PREVIEW_COUPONS = 3;
 
     private const REDEMPTIONS_PER_PAGE = 20;
+
+    private const STORE_FAILED = 'A loja não conseguiu gerar seu cupom agora. Suas moedas não foram gastas. Tente de novo mais tarde.';
+
+    private const STORE_PENDING = 'Seu resgate ainda está sendo processado. Confira em Meus cupons daqui a pouco.';
+
+    public function __construct(private readonly StoreCouponDelivery $storeDelivery) {}
 
     public function companies(Request $request): JsonResponse
     {
@@ -61,6 +68,7 @@ class CouponController extends Controller
     {
         $page = CouponRedemption::query()
             ->where('customer_id', $this->viewerCustomer($request)->id)
+            ->delivered()
             ->with(['coupon', 'company.coin'])
             ->latest('id')
             ->paginate(self::REDEMPTIONS_PER_PAGE);
@@ -86,6 +94,18 @@ class CouponController extends Controller
 
         if (is_string($result)) {
             return $this->sendError($result, [], Status::HTTP_CONFLICT);
+        }
+
+        if ($result->status === CouponRedemption::STATUS_PENDING && $result->wasRecentlyCreated) {
+            $result = $this->storeDelivery->deliver($result, $coupon);
+        }
+
+        if ($result->status === CouponRedemption::STATUS_FAILED) {
+            return $this->sendError(self::STORE_FAILED, [], Status::HTTP_BAD_GATEWAY);
+        }
+
+        if ($result->status === CouponRedemption::STATUS_PENDING) {
+            return $this->sendError(self::STORE_PENDING, [], Status::HTTP_CONFLICT);
         }
 
         $balance = CustomerCoinBalance::query()->where('customer_id', $customer->id)->where('company_id', $coupon->company_id)->value('balance');
@@ -118,6 +138,20 @@ class CouponController extends Controller
 
             if (! $balance || $balance->balance < $coupon->coin_cost) {
                 return 'Você não tem moedas suficientes para este cupom.';
+            }
+
+            if ($coupon->isFromStore()) {
+                $redemption = CouponRedemption::create([
+                    'customer_id' => $customerId,
+                    'company_id' => $coupon->company_id,
+                    'coupon_id' => $coupon->id,
+                    'status' => CouponRedemption::STATUS_PENDING,
+                    'coins_spent' => $coupon->coin_cost,
+                    'idempotency_key' => $key,
+                ]);
+                $balance->decrement('balance', $coupon->coin_cost);
+
+                return $redemption;
             }
 
             $code = CouponCode::query()->where('coupon_id', $coupon->id)->whereNull('coupon_redemption_id')->orderBy('id')->lockForUpdate()->first();
