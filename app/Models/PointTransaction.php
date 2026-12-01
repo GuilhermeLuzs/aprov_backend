@@ -10,5 +10,11 @@ class PointTransaction extends Model
 
     public const SPENT = 'spent';
 
-    protected $fillable = ['customer_id', 'type', 'amount', 'review_id', 'accessory_id'];
+    public const AGREEMENT = 'agreement';
+
+    public const BADGE = 'badge';
+
+    public const REVERSED = 'reversed';
+
+    protected $fillable = ['customer_id', 'type', 'amount', 'review_id', 'accessory_id', 'customer_badge_id'];
 }

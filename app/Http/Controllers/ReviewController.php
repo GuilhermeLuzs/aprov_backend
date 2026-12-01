@@ -10,6 +10,7 @@ use App\Http\Requests\UpdateReviewRequest;
 use App\Http\Resources\ReviewResource;
 use App\Models\Review;
 use App\Models\ReviewMedia;
+use App\Services\BadgeAwarder;
 use App\Services\ReviewRewardCalculator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,9 +21,10 @@ use Symfony\Component\HttpFoundation\Response as Status;
 
 class ReviewController extends Controller
 {
-    public function __construct(private readonly ReviewRewardCalculator $rewardCalculator)
-    {
-    }
+    public function __construct(
+        private readonly ReviewRewardCalculator $rewardCalculator,
+        private readonly BadgeAwarder $badges,
+    ) {}
 
     public function store(StoreReviewRequest $request): JsonResponse
     {
@@ -67,6 +69,7 @@ class ReviewController extends Controller
         $review->load(['tags', 'media', 'item']);
 
         $this->rewardCalculator->credit($review);
+        $this->badges->sync($review->customer_id);
         $review->load('reward');
 
         return $this->sendResponse(new ReviewResource($review), 'Avaliação publicada.', Status::HTTP_CREATED);

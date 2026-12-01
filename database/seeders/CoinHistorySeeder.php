@@ -4,12 +4,15 @@ namespace Database\Seeders;
 
 use App\Enums\CoinRuleTopic;
 use App\Enums\CoinTransactionType;
+use App\Enums\ReactionType;
 use App\Enums\ReviewMediaType;
+use App\Models\AgreementReward;
 use App\Models\CoinTransaction;
 use App\Models\CustomerCoinBalance;
 use App\Models\PointTransaction;
 use App\Models\Review;
 use App\Models\ReviewReward;
+use App\Services\RewardLedger;
 use App\Support\CoinRuleTopicEvaluator;
 use App\Support\CoinRuleTopicFacts;
 use Illuminate\Database\Seeder;
@@ -17,8 +20,12 @@ use Illuminate\Support\Facades\DB;
 
 class CoinHistorySeeder extends Seeder
 {
-    public function run(): void
+    private RewardLedger $ledger;
+
+    public function run(RewardLedger $ledger): void
     {
+        $this->ledger = $ledger;
+
         Review::query()
             ->published()
             ->whereDoesntHave('reward')
@@ -27,6 +34,41 @@ class CoinHistorySeeder extends Seeder
             ->chunkById(200, function ($reviews) {
                 DB::transaction(fn () => $reviews->each(fn (Review $review) => $this->credit($review)));
             });
+
+        Review::query()
+            ->published()
+            ->whereNotNull('customer_id')
+            ->with('customer:id,user_id')
+            ->orderBy('id')
+            ->chunkById(200, function ($reviews) {
+                DB::transaction(fn () => $reviews->each(fn (Review $review) => $this->payAgreements($review)));
+            });
+    }
+
+    private function payAgreements(Review $review): void
+    {
+        $paid = AgreementReward::query()->where('review_id', $review->id)->pluck('voter_id');
+        $room = AgreementReward::MAX_PAID_PER_REVIEW - $paid->count();
+
+        if ($room <= 0) {
+            return;
+        }
+
+        $reactions = DB::table('review_reactions')
+            ->where('review_id', $review->id)
+            ->where('type', ReactionType::Agree->value)
+            ->where('user_id', '!=', $review->customer->user_id)
+            ->whereNotIn('user_id', $paid)
+            ->orderBy('created_at')
+            ->limit($room)
+            ->get(['user_id', 'created_at']);
+
+        foreach ($reactions as $reaction) {
+            $moment = ['created_at' => $reaction->created_at, 'updated_at' => $reaction->created_at];
+            (new AgreementReward(['review_id' => $review->id, 'voter_id' => $reaction->user_id, 'points' => AgreementReward::POINTS]))->forceFill($moment)->save();
+            $this->ledger->creditPoints($review->customer_id, AgreementReward::POINTS);
+            (new PointTransaction(['customer_id' => $review->customer_id, 'type' => PointTransaction::AGREEMENT, 'amount' => AgreementReward::POINTS, 'review_id' => $review->id]))->forceFill($moment)->save();
+        }
     }
 
     private function credit(Review $review): void
@@ -73,7 +115,7 @@ class CoinHistorySeeder extends Seeder
                 ->firstOrCreate(['customer_id' => $review->customer_id, 'company_id' => $company->id])
                 ->increment('balance', $coins);
         }
-        $review->customer()->increment('points_balance', $points);
+        $this->ledger->creditPoints($review->customer_id, $points, $reward->xp);
         if ($points > 0) {
             (new PointTransaction(['customer_id' => $review->customer_id, 'type' => PointTransaction::EARNED, 'amount' => $points, 'review_id' => $review->id]))->forceFill($moment)->save();
         }
