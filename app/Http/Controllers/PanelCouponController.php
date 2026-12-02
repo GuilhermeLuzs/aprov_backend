@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ItemStatusRequest;
 use App\Models\Coupon;
 use App\Models\CouponCode;
 use App\Models\CouponRedemption;
@@ -63,6 +64,16 @@ class PanelCouponController extends Controller
         });
 
         return $this->sendResponse($this->coupon($coupon->load('codes')), 'Cupom criado.', Status::HTTP_CREATED);
+    }
+
+    public function status(ItemStatusRequest $request, Coupon $panelCoupon): JsonResponse
+    {
+        $panelCoupon->update(['is_active' => $request->boolean('active')]);
+
+        return $this->sendResponse(
+            $this->coupon($panelCoupon->load('codes')),
+            $panelCoupon->is_active ? 'Cupom ativado. Já aparece no app.' : 'Cupom inativado. Saiu do app, e quem já resgatou continua com o código.',
+        );
     }
 
     public function addCodes(Request $request, Coupon $panelCoupon): JsonResponse
@@ -135,6 +146,7 @@ class PanelCouponController extends Controller
     {
         return [
             'id' => $coupon->id,
+            'active' => $coupon->is_active ?? true,
             'source' => $coupon->source,
             'title' => $coupon->title,
             'description' => $coupon->description,

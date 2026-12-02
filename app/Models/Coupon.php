@@ -20,11 +20,11 @@ class Coupon extends Model
 
     public const DISCOUNT_FIXED = 'fixed';
 
-    protected $fillable = ['company_id', 'source', 'title', 'description', 'discount_type', 'discount_value', 'coin_cost', 'valid_until'];
+    protected $fillable = ['company_id', 'source', 'title', 'description', 'discount_type', 'discount_value', 'coin_cost', 'valid_until', 'is_active'];
 
     protected function casts(): array
     {
-        return ['coin_cost' => 'integer', 'valid_until' => 'date', 'discount_value' => 'decimal:2'];
+        return ['coin_cost' => 'integer', 'valid_until' => 'date', 'discount_value' => 'decimal:2', 'is_active' => 'boolean'];
     }
 
     public function company(): BelongsTo
@@ -49,7 +49,8 @@ class Coupon extends Model
 
     public function scopeAvailable(Builder $query): void
     {
-        $query->whereDate('valid_until', '>=', now(config('aprov.panel_timezone'))->toDateString())
+        $query->where('is_active', true)
+            ->whereDate('valid_until', '>=', now(config('aprov.panel_timezone'))->toDateString())
             ->where(fn (Builder $source) => $source
                 ->where(fn (Builder $codes) => $codes
                     ->where('source', self::SOURCE_CODES)
