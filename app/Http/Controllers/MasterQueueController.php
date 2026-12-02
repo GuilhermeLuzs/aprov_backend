@@ -12,6 +12,7 @@ use App\Models\ReviewComment;
 use App\Models\SupportTicket;
 use App\Models\SupportTicketMessage;
 use App\Models\User;
+use App\Services\ReviewReversal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,8 @@ class MasterQueueController extends Controller
     private const RESOLVED_DAYS = 90;
 
     private const ACCESS_EVENTS = 200;
+
+    public function __construct(private readonly ReviewReversal $reversal) {}
 
     public function show(): JsonResponse
     {
@@ -108,6 +111,10 @@ class MasterQueueController extends Controller
         });
 
         abort_unless($updated, 404, 'Nenhuma denúncia pendente para isso.');
+
+        if ($data['decision'] === 'removed' && $data['targetType'] === Report::TARGET_REVIEW) {
+            $this->reversal->reverse((int) $data['targetId']);
+        }
 
         return $this->sendResponse(null, $data['decision'] === 'removed' ? 'Conteúdo removido.' : 'Conteúdo mantido.');
     }

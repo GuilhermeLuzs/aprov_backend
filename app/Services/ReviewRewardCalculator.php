@@ -6,7 +6,6 @@ use App\Enums\CoinRuleTopic;
 use App\Enums\CoinTransactionType;
 use App\Enums\ReviewMediaType;
 use App\Models\CoinTransaction;
-use App\Models\CustomerCoinBalance;
 use App\Models\PointTransaction;
 use App\Models\Review;
 use App\Models\ReviewReward;
@@ -16,9 +15,10 @@ use Illuminate\Support\Facades\DB;
 
 class ReviewRewardCalculator
 {
-    private const XP_PER_LEVEL = 200;
-
-    public function __construct(private readonly CommentCoherenceChecker $coherenceChecker) {}
+    public function __construct(
+        private readonly CommentCoherenceChecker $coherenceChecker,
+        private readonly RewardLedger $ledger,
+    ) {}
 
     public function credit(Review $review): ReviewReward
     {
@@ -50,10 +50,7 @@ class ReviewRewardCalculator
 
         return DB::transaction(function () use ($review, $company, $awarded, $coins, $points, $xp) {
             if ($company && $coins > 0) {
-                CustomerCoinBalance::query()->updateOrCreate(
-                    ['customer_id' => $review->customer_id, 'company_id' => $company->id],
-                    []
-                )->increment('balance', $coins);
+                $this->ledger->creditCoins($review->customer_id, $company->id, $coins);
 
                 foreach ($awarded->where('coins', '>', 0) as $topic) {
                     CoinTransaction::create([
@@ -67,14 +64,10 @@ class ReviewRewardCalculator
                 }
             }
 
-            $customer = $review->customer;
-            $customer->increment('points_balance', $points);
+            $this->ledger->creditPoints($review->customer_id, $points, $xp);
             if ($points > 0) {
-                PointTransaction::create(['customer_id' => $customer->id, 'type' => PointTransaction::EARNED, 'amount' => $points, 'review_id' => $review->id]);
+                PointTransaction::create(['customer_id' => $review->customer_id, 'type' => PointTransaction::EARNED, 'amount' => $points, 'review_id' => $review->id]);
             }
-            $customer->increment('xp', $xp);
-            $customer->level = intdiv($customer->xp, self::XP_PER_LEVEL) + 1;
-            $customer->save();
 
             return ReviewReward::create([
                 'review_id' => $review->id,

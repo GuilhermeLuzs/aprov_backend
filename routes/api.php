@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccessoryController;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BadgeController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\CouponController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\PanelAuthController;
 use App\Http\Controllers\PanelCoinController;
 use App\Http\Controllers\PanelCompanyController;
 use App\Http\Controllers\PanelCouponController;
+use App\Http\Controllers\PanelStoreIntegrationController;
 use App\Http\Controllers\PanelItemController;
 use App\Http\Controllers\PanelItemMediaController;
 use App\Http\Controllers\PanelOverviewController;
@@ -64,9 +66,15 @@ Route::middleware(['auth:sanctum', 'role:company', 'throttle:api'])->prefix('pan
     Route::get('overview', [PanelOverviewController::class, 'show']);
     Route::get('coupons', [PanelCouponController::class, 'index']);
     Route::post('coupons', [PanelCouponController::class, 'store']);
+    Route::patch('coupons/{panelCoupon}/status', [PanelCouponController::class, 'status']);
     Route::post('coupons/{panelCoupon}/codes', [PanelCouponController::class, 'addCodes']);
     Route::delete('coupons/{panelCoupon}/codes/{code}', [PanelCouponController::class, 'removeCode'])->whereNumber('code');
     Route::delete('coupons/{panelCoupon}', [PanelCouponController::class, 'destroy']);
+    Route::get('store-integration', [PanelStoreIntegrationController::class, 'show']);
+    Route::put('store-integration', [PanelStoreIntegrationController::class, 'update']);
+    Route::post('store-integration/key', [PanelStoreIntegrationController::class, 'regenerateKey']);
+    Route::post('store-integration/test', [PanelStoreIntegrationController::class, 'test'])->middleware('throttle:uploads');
+    Route::delete('store-integration', [PanelStoreIntegrationController::class, 'disconnect']);
 });
 
 Route::middleware(['auth:sanctum', 'role:master', 'throttle:api'])->prefix('panel/master')->group(function () {
@@ -91,6 +99,7 @@ Route::middleware(['auth:sanctum', 'role:customer', 'throttle:api'])->group(func
 
     Route::get('me', [AuthController::class, 'me']);
     Route::patch('me/profile', [AccountController::class, 'updateProfile']);
+    Route::put('me/privacy', [AccountController::class, 'updatePrivacy']);
     Route::post('me/avatar', [AccountController::class, 'updateAvatar'])->middleware('throttle:uploads');
     Route::delete('me/avatar', [AccountController::class, 'removeAvatar']);
     Route::post('me/deactivate', [AccountController::class, 'deactivate']);
@@ -99,6 +108,8 @@ Route::middleware(['auth:sanctum', 'role:customer', 'throttle:api'])->group(func
     Route::get('accessories', [AccessoryController::class, 'index']);
     Route::post('accessories/{slug}/buy', [AccessoryController::class, 'buy'])->where('slug', '[a-z0-9-]{1,40}');
     Route::put('me/equipped', [AccessoryController::class, 'equip']);
+    Route::get('me/badges', [BadgeController::class, 'index']);
+    Route::put('me/badges/{badge}/featured', [BadgeController::class, 'feature'])->whereNumber('badge');
     Route::get('me/redemptions', [CouponController::class, 'mine']);
     Route::get('coupons/companies', [CouponController::class, 'companies']);
     Route::get('companies/{company}/coupons', [CouponController::class, 'forCompany']);
@@ -139,6 +150,7 @@ Route::middleware(['auth:sanctum', 'role:customer', 'throttle:api'])->group(func
     Route::get('customers/suggestions', [CustomerController::class, 'suggestions']);
     Route::get('customers/{customer}', [CustomerController::class, 'show']);
     Route::get('customers/{customer}/reviews', [CustomerController::class, 'reviews']);
+    Route::get('customers/{customer}/collection', [CustomerController::class, 'collection'])->whereNumber('customer');
     Route::get('customers/{customer}/followers', [CustomerController::class, 'followers']);
     Route::get('customers/{customer}/following', [CustomerController::class, 'following']);
     Route::put('customers/{customer}/follow', [CustomerController::class, 'follow']);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\CollectionsVisibility;
 use App\Enums\UserStatus;
 use App\Http\Resources\CustomerResource;
 use App\Models\AccountAccessEvent;
@@ -40,6 +41,18 @@ class AccountController extends Controller
         });
 
         return $this->sendResponse(new CustomerResource($customer->fresh('user')), 'Perfil salvo.');
+    }
+
+    public function updatePrivacy(Request $request): JsonResponse
+    {
+        $data = $request->validate(
+            ['collectionsVisibility' => ['required', Rule::enum(CollectionsVisibility::class)]],
+            ['collectionsVisibility.*' => 'Escolha quem vê sua coleção.'],
+        );
+        $customer = $this->viewerCustomer($request);
+        $customer->update(['collections_visibility' => $data['collectionsVisibility']]);
+
+        return $this->sendResponse(new CustomerResource($customer->fresh('user')), 'Privacidade salva.');
     }
 
     public function updateAvatar(Request $request): JsonResponse

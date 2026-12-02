@@ -21,8 +21,13 @@ class DatabaseSeeder extends Seeder
         $this->call(ReviewHistorySeeder::class);
         $this->call(FollowHistorySeeder::class);
         $this->call(ReviewMediaSeeder::class);
+        $this->call(TestAccountReviewSeeder::class);
         $this->call(CoinHistorySeeder::class);
         $this->call(CouponSeeder::class);
+        $this->call(CozinhaCouponSeeder::class);
+        $this->call(CozinhaStoreSeeder::class);
         $this->call(ModerationSeeder::class);
+        $this->call(BadgeSeeder::class);
+        $this->call(TestAccountAccessorySeeder::class);
     }
 }

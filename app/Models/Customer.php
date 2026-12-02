@@ -31,6 +31,7 @@ class Customer extends Model
             'collections_visibility' => CollectionsVisibility::class,
             'preferred_categories' => 'array',
             'points_balance' => 'integer',
+            'points_debt' => 'integer',
             'xp' => 'integer',
             'level' => 'integer',
         ];
@@ -51,6 +52,19 @@ class Customer extends Model
         return $this->hasMany(Review::class);
     }
 
+    public function collectionVisibleTo(?Customer $viewer): bool
+    {
+        if ($viewer?->is($this)) {
+            return true;
+        }
+
+        return match ($this->collections_visibility ?? CollectionsVisibility::Public) {
+            CollectionsVisibility::Public => true,
+            CollectionsVisibility::Followers => $viewer !== null && $this->followers()->whereKey($viewer->id)->exists(),
+            CollectionsVisibility::Private => false,
+        };
+    }
+
     public function followers(): BelongsToMany
     {
         return $this->belongsToMany(self::class, 'follows', 'followed_id', 'follower_id')->withTimestamps();
@@ -64,6 +78,11 @@ class Customer extends Model
     public function itemStates(): HasMany
     {
         return $this->hasMany(CustomerItemState::class);
+    }
+
+    public function badges(): HasMany
+    {
+        return $this->hasMany(CustomerBadge::class);
     }
 
     public function followedCompanies(): BelongsToMany

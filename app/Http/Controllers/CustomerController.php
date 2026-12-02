@@ -6,10 +6,13 @@ use App\Enums\ReactionType;
 use App\Enums\UserStatus;
 use App\Http\Resources\CustomerProfileResource;
 use App\Http\Resources\ReviewResource;
+use App\Models\Accessory;
 use App\Models\Customer;
+use App\Models\CustomerBadge;
 use App\Models\Review;
 use App\Models\ReviewReaction;
 use App\Models\User;
+use App\Services\BadgeAwarder;
 use App\Support\FollowSuggestions;
 use App\Support\FullTextSearch;
 use Illuminate\Database\Eloquent\Builder;
@@ -52,7 +55,7 @@ class CustomerController extends Controller
         return $this->sendPage($people, 'people', CustomerProfileResource::collection($people->getCollection()));
     }
 
-    public function show(Request $request, int $customer): JsonResponse
+    public function show(Request $request, int $customer, BadgeAwarder $badges): JsonResponse
     {
         $found = $this->people($this->viewerCustomer($request))
             ->withCount([
@@ -71,7 +74,40 @@ class CustomerController extends Controller
             return $this->sendError('Perfil não encontrado.', [], Status::HTTP_NOT_FOUND);
         }
 
+        $found->setAttribute('featured_badges', $badges->featured($found->id));
+        $found->setAttribute('badge_count', CustomerBadge::query()->held()->where('customer_id', $found->id)->count());
+        $found->setAttribute('equipped_accessories', [
+            'skinId' => Accessory::query()->whereKey($found->equipped_skin_id)->value('slug'),
+            'frameId' => Accessory::query()->whereKey($found->equipped_frame_id)->value('slug'),
+        ]);
+        $found->setAttribute('can_view_collection', $found->collectionVisibleTo($this->viewerCustomer($request)));
+
         return $this->sendResponse(new CustomerProfileResource($found));
+    }
+
+    public function collection(Request $request, int $customer, BadgeAwarder $badges): JsonResponse
+    {
+        $found = $this->people($this->viewerCustomer($request))->find($customer);
+
+        if (! $found) {
+            return $this->sendError('Perfil não encontrado.', [], Status::HTTP_NOT_FOUND);
+        }
+
+        if (! $found->collectionVisibleTo($this->viewerCustomer($request))) {
+            return $this->sendError('Esta coleção não está aberta para você.', [], Status::HTTP_FORBIDDEN);
+        }
+
+        $collection = $badges->collection($found, withNext: $found->id === $this->viewerCustomer($request)?->id);
+
+        return $this->sendResponse([
+            'platform' => $collection['platform'],
+            'companies' => $collection['companies'],
+            'ownedAccessoryIds' => Accessory::query()
+                ->join('accessory_customer', 'accessory_customer.accessory_id', '=', 'accessories.id')
+                ->where('accessory_customer.customer_id', $found->id)
+                ->orderBy('accessories.position')
+                ->pluck('accessories.slug'),
+        ]);
     }
 
     public function reviews(Request $request, Customer $customer): JsonResponse

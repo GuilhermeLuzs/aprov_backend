@@ -51,6 +51,7 @@ class Review extends Model
             'average_rating' => 'decimal:2',
             'edited_at' => 'datetime',
             'author_removed_at' => 'datetime',
+            'reversed_at' => 'datetime',
         ];
     }
 
