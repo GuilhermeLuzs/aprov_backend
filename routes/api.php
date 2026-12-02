@@ -66,6 +66,7 @@ Route::middleware(['auth:sanctum', 'role:company', 'throttle:api'])->prefix('pan
     Route::get('overview', [PanelOverviewController::class, 'show']);
     Route::get('coupons', [PanelCouponController::class, 'index']);
     Route::post('coupons', [PanelCouponController::class, 'store']);
+    Route::patch('coupons/{panelCoupon}/status', [PanelCouponController::class, 'status']);
     Route::post('coupons/{panelCoupon}/codes', [PanelCouponController::class, 'addCodes']);
     Route::delete('coupons/{panelCoupon}/codes/{code}', [PanelCouponController::class, 'removeCode'])->whereNumber('code');
     Route::delete('coupons/{panelCoupon}', [PanelCouponController::class, 'destroy']);

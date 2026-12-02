@@ -16,4 +16,9 @@ return [
         'stale_pending_minutes' => 2,
         'allow_private_hosts' => (bool) env('STORE_WEBHOOK_ALLOW_PRIVATE_HOSTS', false),
     ],
+
+    'demo_store' => [
+        'webhook_url' => env('DEMO_STORE_WEBHOOK_URL'),
+        'webhook_key' => env('DEMO_STORE_WEBHOOK_KEY'),
+    ],
 ];
