@@ -27,6 +27,12 @@ php artisan serve
 A API sobe em `http://127.0.0.1:8000`. A conta de teste é `cliente@aprov.com`,
 com a senha `aprov1234`.
 
+## Visão computacional (`cv-service/`)
+
+A câmera guiada do app usa um serviço Python à parte, que diz se o produto está
+centralizado no quadro. Ele roda separado do Laravel, na porta 8002. Como
+instalar, rodar e testar está em [cv-service/README.md](cv-service/README.md).
+
 ## Formato das respostas
 
 Toda resposta sai no mesmo molde, inclusive as de erro. Deu certo:
