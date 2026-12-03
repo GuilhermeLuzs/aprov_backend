@@ -34,6 +34,7 @@ class Customer extends Model
             'points_debt' => 'integer',
             'xp' => 'integer',
             'level' => 'integer',
+            'review_blocked_until' => 'datetime',
         ];
     }
 
@@ -45,6 +46,16 @@ class Customer extends Model
     public function coinBalances(): HasMany
     {
         return $this->hasMany(CustomerCoinBalance::class);
+    }
+
+    public function strikes(): HasMany
+    {
+        return $this->hasMany(CustomerStrike::class);
+    }
+
+    public function isReviewBlocked(): bool
+    {
+        return $this->review_blocked_until !== null && $this->review_blocked_until->isFuture();
     }
 
     public function reviews(): HasMany

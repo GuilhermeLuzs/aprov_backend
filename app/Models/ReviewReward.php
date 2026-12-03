@@ -13,6 +13,10 @@ class ReviewReward extends Model
         'points',
         'xp',
         'topics_awarded',
+        'coins_by_topic',
+        'releases_at',
+        'released_at',
+        'cancelled_at',
     ];
 
     protected function casts(): array
@@ -22,6 +26,10 @@ class ReviewReward extends Model
             'points' => 'integer',
             'xp' => 'integer',
             'topics_awarded' => 'array',
+            'coins_by_topic' => 'array',
+            'releases_at' => 'datetime',
+            'released_at' => 'datetime',
+            'cancelled_at' => 'datetime',
         ];
     }
 

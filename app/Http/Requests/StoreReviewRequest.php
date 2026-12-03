@@ -3,7 +3,9 @@
 namespace App\Http\Requests;
 
 use App\Enums\ItemKind;
+use App\Models\Customer;
 use App\Models\Item;
+use App\Models\Review;
 use App\Support\TagRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -25,6 +27,7 @@ class StoreReviewRequest extends FormRequest
             'media' => ['nullable', 'array', 'max:6'],
             'media.*' => ['file', 'mimes:jpg,jpeg,png,webp,mp4,webm', 'max:51200'],
             'mediaConsent' => ['nullable', 'boolean'],
+            'qrToken' => ['nullable', 'string', 'max:'.Item::QR_TOKEN_LENGTH],
         ];
     }
 
@@ -33,12 +36,51 @@ class StoreReviewRequest extends FormRequest
         return [
             function (Validator $validator) {
                 $item = Item::query()->find((int) $this->input('itemId'));
+                $customer = $this->user()?->customer;
+
+                if ($customer && $item) {
+                    $this->checkAntifraud($validator, $customer, $item);
+                }
+
                 TagRules::check($validator, $item, array_map('intval', (array) $this->input('tagIds', [])));
                 if ($item?->kind === ItemKind::Product && count($this->file('media', [])) === 0) {
                     $validator->errors()->add('media', 'Avaliação de produto precisa de pelo menos uma foto ou vídeo.');
                 }
             },
         ];
+    }
+
+    public function verifiedByQr(): bool
+    {
+        return (bool) Item::query()->find((int) $this->validated('itemId'))?->matchesQrToken($this->validated('qrToken'));
+    }
+
+    private function checkAntifraud(Validator $validator, Customer $customer, Item $item): void
+    {
+        if ($customer->isReviewBlocked()) {
+            $validator->errors()->add('itemId', 'Sua conta está sem poder avaliar até '.$customer->review_blocked_until->timezone(config('aprov.panel_timezone'))->format('d/m').', por causa de denúncias procedentes.');
+
+            return;
+        }
+
+        if (Review::customerReviewedBefore($customer->id, $item->id)) {
+            $validator->errors()->add('itemId', 'Você já avaliou este item. Edite a sua avaliação.');
+
+            return;
+        }
+
+        $limit = (int) config('aprov.antifraud.daily_review_limit');
+        $startOfDay = now(config('aprov.panel_timezone'))->startOfDay()->utc();
+
+        if (Review::withTrashed()->where('customer_id', $customer->id)->where('created_at', '>=', $startOfDay)->count() >= $limit) {
+            $validator->errors()->add('itemId', "Você chegou ao limite de {$limit} avaliações hoje. Volte amanhã.");
+
+            return;
+        }
+
+        if ($item->requires_qr && ! $item->matchesQrToken($this->input('qrToken'))) {
+            $validator->errors()->add('qrToken', 'Este item pede a leitura do QR code. Escaneie o código da empresa para avaliar.');
+        }
     }
 
     public function messages(): array

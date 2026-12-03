@@ -41,6 +41,12 @@ class CommentController extends Controller
 
     public function store(StoreCommentRequest $request, Review $review): JsonResponse
     {
+        $customer = $request->user()->customer;
+
+        if ($customer?->isReviewBlocked()) {
+            return $this->sendError('Sua conta está sem poder comentar até '.$customer->review_blocked_until->timezone(config('aprov.panel_timezone'))->format('d/m').', por causa de denúncias procedentes.', [], Status::HTTP_FORBIDDEN);
+        }
+
         $parentId = $request->validated('parentId');
 
         if ($parentId && ! $review->comments()->whereKey($parentId)->whereNull('parent_id')->exists()) {

@@ -43,7 +43,9 @@ class ReviewController extends Controller
 
         $media = $request->file('media', []);
 
-        $review = DB::transaction(function () use ($request, $user, $ratings, $media) {
+        $verifiedAt = $request->verifiedByQr() ? now() : null;
+
+        $review = DB::transaction(function () use ($request, $user, $ratings, $media, $verifiedAt) {
             $review = Review::create([
                 'customer_id' => $user->customer->id,
                 'item_id' => $request->validated('itemId'),
@@ -55,6 +57,7 @@ class ReviewController extends Controller
                 'comment' => $request->validated('comment'),
                 'would_buy_again' => $request->validated('wouldBuyAgain'),
                 'media_consent' => $request->validated('mediaConsent') ?? false,
+                'verified_at' => $verifiedAt,
             ]);
 
             $review->tags()->sync($request->validated('tagIds'));

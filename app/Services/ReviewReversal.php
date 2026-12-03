@@ -7,6 +7,7 @@ use App\Models\AgreementReward;
 use App\Models\CoinTransaction;
 use App\Models\PointTransaction;
 use App\Models\Review;
+use App\Models\ReviewReward;
 use Illuminate\Support\Facades\DB;
 
 class ReviewReversal
@@ -19,7 +20,7 @@ class ReviewReversal
     public function reverse(int $reviewId): void
     {
         $customerId = DB::transaction(function () use ($reviewId) {
-            $review = Review::withTrashed()->with(['reward', 'item'])->lockForUpdate()->find($reviewId);
+            $review = Review::withTrashed()->with('item')->lockForUpdate()->find($reviewId);
 
             if (! $review || $review->reversed_at || ! $review->customer_id) {
                 return null;
@@ -43,8 +44,15 @@ class ReviewReversal
                 ]);
             }
 
-            $points = (int) ($review->reward?->points ?? 0) + (int) AgreementReward::query()->where('review_id', $review->id)->sum('points');
-            $xp = (int) ($review->reward?->xp ?? 0);
+            $reward = ReviewReward::query()->where('review_id', $review->id)->lockForUpdate()->first();
+            $rewardReleased = $reward?->released_at !== null;
+
+            if ($reward && ! $rewardReleased && ! $reward->cancelled_at) {
+                $reward->forceFill(['cancelled_at' => now()])->save();
+            }
+
+            $points = ($rewardReleased ? (int) $reward->points : 0) + (int) AgreementReward::query()->where('review_id', $review->id)->sum('points');
+            $xp = (int) ($reward?->xp ?? 0);
 
             $this->ledger->debitPoints($review->customer_id, $points, $xp);
             if ($points > 0) {

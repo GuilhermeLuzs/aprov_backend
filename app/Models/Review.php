@@ -36,6 +36,7 @@ class Review extends Model
         'moderated_by',
         'edited_at',
         'author_removed_at',
+        'verified_at',
     ];
 
     protected function casts(): array
@@ -52,6 +53,7 @@ class Review extends Model
             'edited_at' => 'datetime',
             'author_removed_at' => 'datetime',
             'reversed_at' => 'datetime',
+            'verified_at' => 'datetime',
         ];
     }
 

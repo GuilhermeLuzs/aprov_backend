@@ -3,10 +3,7 @@
 namespace App\Services;
 
 use App\Enums\CoinRuleTopic;
-use App\Enums\CoinTransactionType;
 use App\Enums\ReviewMediaType;
-use App\Models\CoinTransaction;
-use App\Models\PointTransaction;
 use App\Models\Review;
 use App\Models\ReviewReward;
 use App\Support\CoinRuleTopicEvaluator;
@@ -44,30 +41,15 @@ class ReviewRewardCalculator
 
         $awarded = $topics->filter(fn ($topic) => CoinRuleTopicEvaluator::satisfies($topic->topic, $topic->threshold, $facts));
 
-        $coins = (int) $awarded->sum('coins');
+        $coins = $company ? (int) $awarded->sum('coins') : 0;
         $points = (int) $awarded->sum('points');
-        $xp = (int) $awarded->sum('xp');
+        $verified = $review->verified_at !== null;
+        $xp = (int) $awarded->sum('xp') + ($verified ? (int) config('aprov.antifraud.verified_xp_bonus') : 0);
+        $holdDays = (int) config($verified ? 'aprov.antifraud.verified_reward_hold_days' : 'aprov.antifraud.reward_hold_days');
+        $nothingToHold = $coins === 0 && $points === 0;
 
-        return DB::transaction(function () use ($review, $company, $awarded, $coins, $points, $xp) {
-            if ($company && $coins > 0) {
-                $this->ledger->creditCoins($review->customer_id, $company->id, $coins);
-
-                foreach ($awarded->where('coins', '>', 0) as $topic) {
-                    CoinTransaction::create([
-                        'customer_id' => $review->customer_id,
-                        'company_id' => $company->id,
-                        'type' => CoinTransactionType::Earned,
-                        'amount' => $topic->coins,
-                        'review_id' => $review->id,
-                        'topic' => $topic->topic,
-                    ]);
-                }
-            }
-
-            $this->ledger->creditPoints($review->customer_id, $points, $xp);
-            if ($points > 0) {
-                PointTransaction::create(['customer_id' => $review->customer_id, 'type' => PointTransaction::EARNED, 'amount' => $points, 'review_id' => $review->id]);
-            }
+        return DB::transaction(function () use ($review, $awarded, $coins, $points, $xp, $holdDays, $nothingToHold) {
+            $this->ledger->creditPoints($review->customer_id, 0, $xp);
 
             return ReviewReward::create([
                 'review_id' => $review->id,
@@ -75,6 +57,9 @@ class ReviewRewardCalculator
                 'points' => $points,
                 'xp' => $xp,
                 'topics_awarded' => $awarded->pluck('topic')->map(fn (CoinRuleTopic $topic) => $topic->value)->values()->all(),
+                'coins_by_topic' => $awarded->where('coins', '>', 0)->mapWithKeys(fn ($topic) => [$topic->topic->value => (int) $topic->coins])->all(),
+                'releases_at' => now()->addDays($holdDays),
+                'released_at' => $nothingToHold ? now() : null,
             ]);
         });
     }
@@ -87,6 +72,8 @@ class ReviewRewardCalculator
             'points' => 0,
             'xp' => 0,
             'topics_awarded' => [],
+            'releases_at' => now(),
+            'released_at' => now(),
         ]);
     }
 }

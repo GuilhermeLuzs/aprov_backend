@@ -15,10 +15,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 class Item extends Model
 {
     use SoftDeletes;
+
+    public const QR_TOKEN_LENGTH = 32;
 
     protected $fillable = [
         'company_id',
@@ -32,6 +35,11 @@ class Item extends Model
         'cep',
         'description',
         'is_active',
+        'requires_qr',
+    ];
+
+    protected $hidden = [
+        'qr_token',
     ];
 
     protected function casts(): array
@@ -43,7 +51,25 @@ class Item extends Model
             'recurrence' => ServiceRecurrence::class,
             'duration_minutes' => 'integer',
             'is_active' => 'boolean',
+            'requires_qr' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Item $item) {
+            $item->qr_token ??= Str::random(self::QR_TOKEN_LENGTH);
+        });
+    }
+
+    public function regenerateQrToken(): void
+    {
+        $this->forceFill(['qr_token' => Str::random(self::QR_TOKEN_LENGTH)])->save();
+    }
+
+    public function matchesQrToken(?string $token): bool
+    {
+        return is_string($token) && $this->qr_token !== null && hash_equals($this->qr_token, $token);
     }
 
     public function company(): BelongsTo

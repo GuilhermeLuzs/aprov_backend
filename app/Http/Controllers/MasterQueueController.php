@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ReportReason;
 use App\Enums\ReportStatus;
 use App\Enums\UserRole;
+use App\Enums\UserStatus;
 use App\Models\AccountAccessEvent;
+use App\Models\Customer;
 use App\Models\ModerationAssignment;
 use App\Models\Report;
 use App\Models\Review;
@@ -13,7 +16,9 @@ use App\Models\SupportTicket;
 use App\Models\SupportTicketMessage;
 use App\Models\User;
 use App\Services\ReviewReversal;
+use App\Services\StrikeIssuer;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -24,7 +29,10 @@ class MasterQueueController extends Controller
 
     private const ACCESS_EVENTS = 200;
 
-    public function __construct(private readonly ReviewReversal $reversal) {}
+    public function __construct(
+        private readonly ReviewReversal $reversal,
+        private readonly StrikeIssuer $strikes,
+    ) {}
 
     public function show(): JsonResponse
     {
@@ -61,6 +69,7 @@ class MasterQueueController extends Controller
                 'toId' => (string) $assignment->user_id,
             ]),
             'tickets' => $tickets->map(fn (SupportTicket $ticket) => $this->ticket($ticket))->values(),
+            'flaggedAccounts' => $this->flaggedAccounts(),
             'targets' => $this->targets($reports),
             'admins' => User::query()->where('role', UserRole::Master)->pluck('name', 'id'),
             'accessEvents' => AccountAccessEvent::query()->with(['user.customer', 'user.company'])->latest('id')->limit(self::ACCESS_EVENTS)->get()
@@ -112,11 +121,48 @@ class MasterQueueController extends Controller
 
         abort_unless($updated, 404, 'Nenhuma denúncia pendente para isso.');
 
-        if ($data['decision'] === 'removed' && $data['targetType'] === Report::TARGET_REVIEW) {
-            $this->reversal->reverse((int) $data['targetId']);
+        if ($data['decision'] === 'removed') {
+            if ($data['targetType'] === Report::TARGET_REVIEW) {
+                $this->reversal->reverse((int) $data['targetId']);
+            }
+
+            $this->strikes->issue($data['targetType'], (int) $data['targetId'], $this->mainReason($data['targetType'], (int) $data['targetId']));
         }
 
         return $this->sendResponse(null, $data['decision'] === 'removed' ? 'Conteúdo removido.' : 'Conteúdo mantido.');
+    }
+
+    private function flaggedAccounts(): array
+    {
+        return Customer::query()
+            ->whereHas('user', fn ($user) => $user->where('status', UserStatus::Active))
+            ->has('strikes', '>=', (int) config('aprov.antifraud.strikes_to_flag'), 'and', fn ($strikes) => $strikes->active())
+            ->withCount(['strikes as active_strikes_count' => fn ($strikes) => $strikes->active()])
+            ->withMax(['strikes as last_strike_at' => fn ($strikes) => $strikes->active()], 'created_at')
+            ->with('user')
+            ->orderByDesc('active_strikes_count')
+            ->get()
+            ->map(fn (Customer $customer) => [
+                'id' => 'u'.$customer->id,
+                'name' => $customer->user?->name ?? '',
+                'username' => $customer->username,
+                'strikes' => (int) $customer->active_strikes_count,
+                'lastStrikeAt' => $customer->last_strike_at ? Carbon::parse($customer->last_strike_at)->toIso8601String() : null,
+            ])
+            ->all();
+    }
+
+    private function mainReason(string $targetType, int $targetId): string
+    {
+        $reason = Report::query()
+            ->where('reportable_type', $targetType)
+            ->where('reportable_id', $targetId)
+            ->selectRaw('reason, COUNT(*) as total')
+            ->groupBy('reason')
+            ->orderByDesc('total')
+            ->value('reason');
+
+        return $reason instanceof ReportReason ? $reason->value : (string) ($reason ?? ReportReason::Other->value);
     }
 
     public function assign(Request $request): JsonResponse

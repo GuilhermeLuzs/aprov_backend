@@ -41,10 +41,13 @@ class MasterAccountController extends Controller
             'activity' => ['nullable', Rule::in(['recent', 'idle'])],
             'category' => ['nullable', 'string', 'max:30'],
             'size' => ['nullable', 'string', 'max:10'],
+            'strikes' => ['nullable', Rule::in(['flagged'])],
         ]);
 
         $customer = $data['kind'] === 'customer';
-        $query = $customer ? Customer::query()->with('user') : Company::query()->with('user');
+        $query = $customer
+            ? Customer::query()->with('user')->withCount(['strikes as active_strikes_count' => fn (Builder $strikes) => $strikes->active()])
+            : Company::query()->with('user');
         $this->filterByQuery($query, trim((string) ($data['query'] ?? '')), $customer);
 
         $query->whereHas('user', function (Builder $user) use ($data) {
@@ -63,6 +66,10 @@ class MasterAccountController extends Controller
             $data['joined'] === 'older'
                 ? $query->where('created_at', '<', now()->subDays(90))
                 : $query->where('created_at', '>=', now()->subDays(self::JOINED_DAYS[$data['joined']]));
+        }
+
+        if ($customer && ($data['strikes'] ?? null) === 'flagged') {
+            $query->has('strikes', '>=', (int) config('aprov.antifraud.strikes_to_flag'), 'and', fn (Builder $strikes) => $strikes->active());
         }
 
         if (! $customer) {
@@ -234,6 +241,8 @@ class MasterAccountController extends Controller
             'xp' => (int) $customer->xp,
             'points' => (int) $customer->points_balance,
             'status' => $customer->user?->status === UserStatus::Inactive ? 'suspended' : 'active',
+            'strikes' => (int) ($customer->active_strikes_count ?? $customer->strikes()->active()->count()),
+            'reviewBlockedUntil' => $customer->isReviewBlocked() ? $customer->review_blocked_until->toIso8601String() : null,
         ];
     }
 
