@@ -13,6 +13,8 @@ class ItemDetailResource extends ItemResource
         return [
             ...parent::toArray($request),
             'company' => new CompanySummaryResource($this->company),
+            'requiresQr' => (bool) $this->requires_qr,
+            'myReviewId' => $this->whenHas('my_review_id'),
         ];
     }
 }

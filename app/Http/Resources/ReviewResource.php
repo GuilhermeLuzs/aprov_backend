@@ -33,10 +33,13 @@ class ReviewResource extends JsonResource
             'positiveTags' => TagResource::collection($tags->where('sentiment', TagSentiment::Positive)->values()),
             'negativeTags' => TagResource::collection($tags->where('sentiment', TagSentiment::Negative)->values()),
             'media' => ReviewMediaResource::collection($this->whenLoaded('media')),
+            'verified' => $this->verified_at !== null,
             'rewards' => $this->whenLoaded('reward', fn () => [
                 'coins' => $this->reward->coins,
                 'aprovPoints' => $this->reward->points,
                 'xp' => $this->reward->xp,
+                'releasesAt' => $this->reward->released_at ? null : $this->reward->releases_at?->toIso8601String(),
+                'cancelled' => $this->reward->cancelled_at !== null,
             ]),
             'versions' => ReviewVersionResource::collection($this->whenLoaded('versions')),
             'agreements' => $this->whenHas('agreements_count', fn ($count) => (int) $count),

@@ -11,3 +11,4 @@ Artisan::command('inspire', function () {
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
 Schedule::command('items:prune-pending-media')->hourly();
 Schedule::command('coupons:release-stale')->everyMinute();
+Schedule::command('rewards:release')->hourly();

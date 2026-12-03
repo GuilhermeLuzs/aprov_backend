@@ -6,6 +6,7 @@ use App\Http\Resources\ItemDetailResource;
 use App\Http\Resources\ItemResource;
 use App\Http\Resources\TagResource;
 use App\Models\Item;
+use App\Models\Review;
 use App\Support\TagCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,6 +38,11 @@ class ItemController extends Controller
 
         if (! $found) {
             return $this->sendError('Item não encontrado.', [], Status::HTTP_NOT_FOUND);
+        }
+
+        $customer = $this->viewerCustomer($request);
+        if ($customer) {
+            $found->setAttribute('my_review_id', Review::query()->where('customer_id', $customer->id)->where('item_id', $found->id)->published()->value('id'));
         }
 
         return $this->sendResponse(new ItemDetailResource($found));

@@ -9,6 +9,7 @@ use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\CouponController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\FeedController;
+use App\Http\Controllers\GuidedCameraController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\ItemReviewController;
@@ -24,8 +25,10 @@ use App\Http\Controllers\PanelCouponController;
 use App\Http\Controllers\PanelStoreIntegrationController;
 use App\Http\Controllers\PanelItemController;
 use App\Http\Controllers\PanelItemMediaController;
+use App\Http\Controllers\PanelItemQrCodeController;
 use App\Http\Controllers\PanelOverviewController;
 use App\Http\Controllers\PreferencesController;
+use App\Http\Controllers\QrCodeController;
 use App\Http\Controllers\ReactionController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReviewController;
@@ -58,6 +61,9 @@ Route::middleware(['auth:sanctum', 'role:company', 'throttle:api'])->prefix('pan
     Route::put('items/{panelItem}', [PanelItemController::class, 'update']);
     Route::patch('items/{panelItem}/status', [PanelItemController::class, 'status']);
     Route::get('items/{panelItem}/metrics', [PanelItemController::class, 'metrics']);
+    Route::get('items/{panelItem}/qr-code', [PanelItemQrCodeController::class, 'show']);
+    Route::patch('items/{panelItem}/qr-code', [PanelItemQrCodeController::class, 'update']);
+    Route::post('items/{panelItem}/qr-code/regenerate', [PanelItemQrCodeController::class, 'regenerate']);
     Route::post('item-media', [PanelItemMediaController::class, 'store'])->middleware('throttle:uploads');
     Route::get('coin', [PanelCoinController::class, 'show']);
     Route::put('coin', [PanelCoinController::class, 'update']);
@@ -138,6 +144,8 @@ Route::middleware(['auth:sanctum', 'role:customer', 'throttle:api'])->group(func
     Route::delete('reviews/{review}/reaction', [ReactionController::class, 'removeReviewReaction']);
     Route::post('items/{item}/reward-preview', [RewardPreviewController::class, 'show']);
     Route::post('items/{item}/mauricio-chat', [MauricioChatController::class, 'reply']);
+    Route::post('guided-camera/frames', [GuidedCameraController::class, 'analyze'])->middleware('throttle:guided-camera');
+    Route::post('qr-codes/resolve', [QrCodeController::class, 'resolve']);
 
     Route::get('reviews/{review}/comments', [CommentController::class, 'index']);
     Route::post('reviews/{review}/comments', [CommentController::class, 'store']);

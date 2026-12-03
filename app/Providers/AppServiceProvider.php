@@ -20,6 +20,8 @@ class AppServiceProvider extends ServiceProvider
 
     private const UPLOADS_PER_MINUTE = 20;
 
+    private const GUIDED_CAMERA_FRAMES_PER_MINUTE = 90;
+
     private const AUTH_ATTEMPTS_PER_MINUTE = 5;
 
     private const AUTH_ATTEMPTS_PER_IP_PER_MINUTE = 20;
@@ -64,6 +66,9 @@ class AppServiceProvider extends ServiceProvider
             ->by($request->user()?->id ?: $request->ip()));
 
         RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(self::UPLOADS_PER_MINUTE)
+            ->by($request->user()?->id ?: $request->ip()));
+
+        RateLimiter::for('guided-camera', fn (Request $request) => Limit::perMinute(self::GUIDED_CAMERA_FRAMES_PER_MINUTE)
             ->by($request->user()?->id ?: $request->ip()));
 
         RateLimiter::for('auth', fn (Request $request) => [
