@@ -17,15 +17,16 @@ class BadgeAwarder
 {
     public function __construct(private readonly RewardLedger $ledger) {}
 
-    public function sync(int $customerId, bool $revoke = false): void
+    public function sync(int $customerId, bool $revoke = false): array
     {
-        DB::transaction(function () use ($customerId, $revoke) {
+        return DB::transaction(function () use ($customerId, $revoke) {
             Customer::query()->lockForUpdate()->findOrFail($customerId);
 
             $countsByCompany = $this->countsByCompany($customerId);
             $platformCounts = $this->platformCounts($countsByCompany);
             $badges = Badge::query()->orderBy('position')->get();
             $held = CustomerBadge::query()->held()->where('customer_id', $customerId)->get();
+            $earned = [];
 
             foreach ($badges as $badge) {
                 $scopes = $badge->scope === Badge::SCOPE_PLATFORM
@@ -38,13 +39,14 @@ class BadgeAwarder
                     $owned = $held->first(fn (CustomerBadge $row) => $row->badge_id === $badge->id && $row->company_id === $companyId);
 
                     if ($reached && ! $owned) {
-                        $this->award($customerId, $badge, $companyId);
+                        $row = $this->award($customerId, $badge, $companyId);
+                        $earned[] = $this->view($badge, $counts, $row, $companyId ? Company::query()->with('coin')->find($companyId) : null);
                     }
                 }
             }
 
             if (! $revoke) {
-                return;
+                return $earned;
             }
 
             $held->each(function (CustomerBadge $row) use ($badges, $countsByCompany, $platformCounts) {
@@ -55,6 +57,8 @@ class BadgeAwarder
                     $this->revoke($row, $badge);
                 }
             });
+
+            return $earned;
         });
     }
 
@@ -117,7 +121,7 @@ class BadgeAwarder
             ->values();
     }
 
-    private function award(int $customerId, Badge $badge, ?int $companyId): void
+    private function award(int $customerId, Badge $badge, ?int $companyId): CustomerBadge
     {
         $row = CustomerBadge::create([
             'customer_id' => $customerId,
@@ -136,6 +140,8 @@ class BadgeAwarder
                 'customer_badge_id' => $row->id,
             ]);
         }
+
+        return $row;
     }
 
     private function revoke(CustomerBadge $row, Badge $badge): void

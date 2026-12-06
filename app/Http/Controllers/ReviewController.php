@@ -72,7 +72,7 @@ class ReviewController extends Controller
         $review->load(['tags', 'media', 'item']);
 
         $this->rewardCalculator->credit($review);
-        $this->badges->sync($review->customer_id);
+        $review->setAttribute('earned_badges', $this->badges->sync($review->customer_id));
         $review->load('reward');
 
         return $this->sendResponse(new ReviewResource($review), 'Avaliação publicada.', Status::HTTP_CREATED);
