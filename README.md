@@ -1,12 +1,42 @@
 # APROV — API
 
-API da plataforma APROV, em Laravel 12. Hoje ela tem o cadastro e o login do
-cliente, que é o fluxo usado pelo aplicativo.
+A APROV é uma plataforma de avaliação de produtos e serviços com gamificação.
+Este repositório é a API, em Laravel 12, que atende o aplicativo do cliente
+(`aprov_mobile`) e o web das empresas parceiras e da administração
+(`aprov_web`): contas, catálogo, avaliações com mídia e recompensa, Feed,
+carteira, loja de acessórios e cupons, badges, denúncias, suporte e os painéis
+da empresa e do Master.
+
+## Tecnologias
+
+- PHP 8.2+ e Laravel 12
+- Laravel Sanctum: token no app, sessão com cookie no web
+- MySQL (MariaDB no XAMPP, MySQL 8.4 no RDS da AWS)
+- Groq, para o chat do Maurício e o "comentário condizente"
+- Python com MediaPipe (`cv-service/`), para a câmera guiada
+- GitHub Actions, para o deploy na AWS
+
+## Estrutura de pastas
+
+```
+app/
+  Http/         controllers, requests e resources de cada rota
+  Models/       um model por tabela
+  Services/     regras de negócio (recompensa, antifraude, estorno, badges, loja virtual)
+  Support/      peças pequenas reaproveitadas (respostas, estatísticas)
+  Console/      comandos do agendador
+database/
+  migrations/   as tabelas
+  seeders/      dados de exemplo e contas de teste
+  seed-media/   fotos e vídeos dos dados de exemplo
+routes/api.php  todas as rotas
+cv-service/     serviço Python da câmera guiada (Docker)
+tests/          testes de unidade e de rotas
+```
 
 ## O que você precisa
 
-- PHP 8.2 ou mais novo (o do XAMPP serve)
-- Composer
+- PHP 8.2 ou mais novo e Composer
 - MySQL rodando (o do XAMPP serve)
 
 ## Como rodar
@@ -15,17 +45,33 @@ cliente, que é o fluxo usado pelo aplicativo.
 composer install
 cp .env.example .env
 php artisan key:generate
+mysql -uroot -e "CREATE DATABASE aprov_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 ```
 
-Crie a base de dados e rode as migrações com a conta de teste:
+No `.env`, preencha `PANEL_TEST_PASSWORD` com a senha das contas de teste do
+web. Depois:
 
 ```bash
 php artisan migrate --seed
-php artisan serve
+php artisan storage:link
+php artisan serve --port=8001
 ```
 
-A API sobe em `http://127.0.0.1:8000`. A conta de teste é `cliente@aprov.com`,
-com a senha `aprov1234`.
+A API sobe em `http://127.0.0.1:8001`, a porta que o web procura. Num segundo
+terminal, rode `php artisan schedule:work`: é ele que libera as recompensas
+retidas.
+
+| Conta de teste | E-mail | Senha |
+|---|---|---|
+| Cliente (app) | `mariana@aprov.com` | `aprov123` |
+| Empresa (web) | `empresa@aprov.com` | a de `PANEL_TEST_PASSWORD` |
+| Master (web) | `master@aprov.com` | a de `PANEL_TEST_PASSWORD` |
+
+A Groq, a câmera guiada, o e-mail e a loja virtual são opcionais e ligados por
+chaves do `.env`; sem elas, a API roda e só aquele recurso fica desligado.
+
+O manual completo, com a instalação das três partes, a implantação na AWS e a
+execução, vai junto com a ERS do projeto.
 
 ## Como rodar os testes
 
@@ -75,62 +121,7 @@ Laravel lança sozinho (validação, token, rota que não existe) são moldados 
 
 ## Rotas
 
-Mande `Accept: application/json` em toda chamada.
-
-| Método | Rota | Precisa de token |
-|---|---|---|
-| POST | `/api/register` | não |
-| POST | `/api/login` | não |
-| POST | `/api/logout` | sim |
-| GET | `/api/me` | sim |
-
-O cadastro e o login devolvem um token do Sanctum em `data.token`. Mande ele nas
-rotas protegidas no cabeçalho `Authorization: Bearer <token>`.
-
-### Cadastro
-
-```json
-{
-  "name": "Mariana Albuquerque",
-  "username": "mari.cavalcanti",
-  "email": "mari@email.com",
-  "birthDate": "2000-03-14",
-  "cpf": "52998224725",
-  "password": "aprov1234"
-}
-```
-
-O nome de usuário vai de 3 a 30 caracteres, entre letras, números, ponto e
-sublinhado. A senha precisa de 8 caracteres ou mais, com letra e número. E-mail,
-CPF e nome de usuário não podem se repetir.
-
-A resposta traz o token e o cliente:
-
-```json
-{
-  "success": true,
-  "message": "Conta criada.",
-  "data": {
-    "token": "1|...",
-    "client": {
-      "id": 1,
-      "name": "Mariana Albuquerque",
-      "username": "mari.cavalcanti",
-      "email": "mari@email.com",
-      "birthDate": "2000-03-14",
-      "createdAt": "2026-10-28T03:34:41+00:00"
-    }
-  }
-}
-```
-
-O CPF nunca volta na resposta.
-
-### Login
-
-```json
-{ "email": "cliente@aprov.com", "password": "aprov1234" }
-```
-
-E-mail ou senha errados voltam em `401`. Campo inválido volta em `422`. Token
-ausente ou revogado volta em `401`.
+Mande `Accept: application/json` em toda chamada. O app manda o token no
+cabeçalho `Authorization: Bearer <token>`; o web entra por sessão, com
+`/sanctum/csrf-cookie` antes do login. As 110 rotas, com parâmetros, respostas
+e erros, estão documentadas na nota `endpoints` da documentação do projeto.
