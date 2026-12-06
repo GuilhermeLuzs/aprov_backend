@@ -200,6 +200,8 @@ class CouponController extends Controller
             'id' => $redemption->id,
             'couponId' => $redemption->coupon_id,
             'title' => $redemption->coupon?->title,
+            'description' => $redemption->coupon?->description,
+            'validUntil' => $redemption->coupon?->valid_until?->toDateString(),
             'company' => new CompanySummaryResource($redemption->company),
             'code' => $redemption->code,
             'coinsSpent' => $redemption->coins_spent,
