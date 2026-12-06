@@ -125,7 +125,7 @@ class Item extends Model
         $coinsEnabled = (bool) $this->company?->coin?->is_enabled;
 
         return ($this->company?->coinRuleTopics ?? collect())
-            ->filter(fn ($topic) => $topic->kind === $this->kind && $topic->topic->isPayable())
+            ->filter(fn ($topic) => $topic->kind === $this->kind)
             ->map(fn ($topic) => $coinsEnabled ? $topic : tap(clone $topic, fn ($withoutCoins) => $withoutCoins->coins = 0))
             ->values();
     }

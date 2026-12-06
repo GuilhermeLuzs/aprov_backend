@@ -17,7 +17,6 @@ class CompanyCoinRuleSeeder extends Seeder
         ['topic' => CoinRuleTopic::MinValidPhotos, 'threshold' => 2, 'coins' => 15, 'points' => 5, 'xp' => 10],
         ['topic' => CoinRuleTopic::MinCommentLength, 'threshold' => 60, 'coins' => 10, 'points' => 0, 'xp' => 10],
         ['topic' => CoinRuleTopic::CoherentComment, 'threshold' => null, 'coins' => 20, 'points' => 0, 'xp' => 15],
-        ['topic' => CoinRuleTopic::PhotoInUse, 'threshold' => null, 'coins' => 15, 'points' => 5, 'xp' => 10],
     ];
 
     public function run(): void
