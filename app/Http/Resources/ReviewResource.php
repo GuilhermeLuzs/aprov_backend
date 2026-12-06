@@ -47,6 +47,7 @@ class ReviewResource extends JsonResource
             'commentCount' => $this->whenHas('comments_count', fn ($count) => (int) $count),
             'myVote' => $this->whenHas('viewer_vote'),
             'votesByVersion' => $this->whenHas('votes_by_version'),
+            'earnedBadges' => $this->whenHas('earned_badges'),
             'createdAt' => $this->created_at->toIso8601String(),
             'editedAt' => $this->edited_at?->toIso8601String(),
         ];

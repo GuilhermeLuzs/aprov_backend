@@ -27,12 +27,12 @@ class AccountController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:60'],
             'username' => ['required', 'string', 'min:3', 'max:30', 'regex:/^[a-z0-9._]+$/', Rule::unique('customers', 'username')->ignore($customer->id)],
-            'bio' => ['nullable', 'string', 'max:160'],
+            'bio' => ['nullable', 'string', 'max:150'],
         ], [
             'name.*' => 'Informe o nome, com até 60 caracteres.',
             'username.unique' => 'Esse nome de usuário já está em uso.',
             'username.*' => 'Use de 3 a 30 letras minúsculas, números, ponto ou sublinhado.',
-            'bio.max' => 'Use até 160 caracteres.',
+            'bio.max' => 'Use até 150 caracteres.',
         ]);
 
         DB::transaction(function () use ($customer, $data) {
