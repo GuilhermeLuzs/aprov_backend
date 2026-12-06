@@ -27,6 +27,24 @@ php artisan serve
 A API sobe em `http://127.0.0.1:8000`. A conta de teste é `cliente@aprov.com`,
 com a senha `aprov1234`.
 
+## Como rodar os testes
+
+Os testes usam um banco MySQL separado, `aprov_db_test`, para não mexer nos
+dados do `aprov_db`. Crie o banco vazio uma vez:
+
+```bash
+mysql -uroot -e "CREATE DATABASE aprov_db_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+```
+
+Depois é só rodar:
+
+```bash
+php artisan test
+```
+
+Os próprios testes criam as tabelas a cada execução. Nenhum teste chama serviço
+de fora: a Groq, a visão computacional e a loja virtual são simuladas.
+
 ## Formato das respostas
 
 Toda resposta sai no mesmo molde, inclusive as de erro. Deu certo:
