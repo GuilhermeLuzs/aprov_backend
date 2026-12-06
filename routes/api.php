@@ -22,11 +22,12 @@ use App\Http\Controllers\PanelAuthController;
 use App\Http\Controllers\PanelCoinController;
 use App\Http\Controllers\PanelCompanyController;
 use App\Http\Controllers\PanelCouponController;
-use App\Http\Controllers\PanelStoreIntegrationController;
 use App\Http\Controllers\PanelItemController;
 use App\Http\Controllers\PanelItemMediaController;
 use App\Http\Controllers\PanelItemQrCodeController;
 use App\Http\Controllers\PanelOverviewController;
+use App\Http\Controllers\PanelStoreIntegrationController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PreferencesController;
 use App\Http\Controllers\QrCodeController;
 use App\Http\Controllers\ReactionController;
@@ -43,6 +44,8 @@ Route::middleware('throttle:auth')->group(function () {
     Route::post('login', [AuthController::class, 'login']);
     Route::post('panel/login', [PanelAuthController::class, 'login']);
     Route::post('panel/register', [PanelAuthController::class, 'register']);
+    Route::post('password/forgot', [PasswordResetController::class, 'forgot']);
+    Route::post('password/reset', [PasswordResetController::class, 'reset']);
 });
 
 Route::middleware(['auth:sanctum', 'role:company,master', 'throttle:api'])->prefix('panel')->group(function () {

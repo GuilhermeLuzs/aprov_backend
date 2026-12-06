@@ -7,6 +7,8 @@ return [
 
     'qr_link_base' => env('QR_LINK_BASE', 'https://aprov-web.vercel.app/q'),
 
+    'password_reset_link_base' => env('PASSWORD_RESET_LINK_BASE', 'https://aprov-web.vercel.app/redefinir-senha'),
+
     'max_pending_media' => 30,
 
     'panel_test_password' => env('PANEL_TEST_PASSWORD'),
