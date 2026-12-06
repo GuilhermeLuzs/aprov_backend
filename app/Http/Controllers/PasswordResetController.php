@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response as Status;
+use Throwable;
 
 class PasswordResetController extends Controller
 {
@@ -21,7 +22,11 @@ class PasswordResetController extends Controller
         $active = User::query()->where('email', $email)->where('status', UserStatus::Active)->exists();
 
         if ($active) {
-            Password::broker()->sendResetLink(['email' => $email]);
+            try {
+                Password::broker()->sendResetLink(['email' => $email]);
+            } catch (Throwable $failure) {
+                report($failure);
+            }
         }
 
         return $this->sendResponse(null, 'Se houver uma conta com esse e-mail, enviamos um link para criar uma senha nova.');
